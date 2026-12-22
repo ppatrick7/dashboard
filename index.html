@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<!-- Diese Seite darf nur mit intervals.icu, Todoist und Wikipedia sprechen. Hier stehen keine persoenlichen Daten. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://intervals.icu https://api.todoist.com https://en.wikipedia.org; form-action 'none'; base-uri 'none'">
+<title>My Training</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f47230'/%3E%3Cpath d='M6 24V18h5v6zM13.500 24V8h5v16zM21 24V13h5v11z' fill='%231b0e05'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hinten" aria-hidden="true"><img id="titelbild" alt=""></div>
+
+<div id="anmelden" hidden>
+  <form id="keyform" autocomplete="off">
+    <h1>My Training</h1>
+    <p>Enter your Intervals.icu API key. You’ll find it at the bottom of the settings there, under Developer Settings.</p>
+    <label for="key">API key</label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false" required>
+    <p id="keyfehler" class="fehler" role="alert"></p>
+    <button class="voll">Connect</button>
+    <p class="klein">It is stored only in this browser and sent only to intervals.icu. Use this only on your own devices.</p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header id="oben">
+    <svg class="marke" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 12v8M7 8v16M7 16h18M25 8v16M29 12v8"/></svg>
+    <nav aria-label="Pages"><a href="#start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Home</span></a><a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-4M4 16l2 2 3-4M13 6h7M13 16h7"/></svg><span>Game Plan</span></a><a href="#ausdauer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M7 15l4-5 3 3 5-7"/></svg><span>Endurance</span></a><a href="#kraft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M6 12h12M18 7v10M21 10v4"/></svg><span>Strength</span></a><a href="#recovery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg><span>Recovery</span></a><a href="#einheiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Sessions</span></a><a href="#einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg><span>Settings</span></a></nav>
+    <button id="neu" type="button" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7"/></svg></button>
+  </header>
+  <p id="hinweis" class="fehler" role="alert" hidden></p>
+
+  <main id="s-start">
+    <div class="links">
+      <div class="kopfzeile"><p><span id="gruss"></span><span id="datum"></span></p><h1 id="spruch"></h1></div>
+      <div class="unten"><section id="woche" class="glas"></section><section id="training" class="glas"></section><section id="ziele" class="glas"></section></div>
+    </div>
+    <aside id="werte" aria-label="Your values"></aside>
+  </main>
+
+  <main id="s-plan" class="band" hidden>
+    <div id="g-todoist"></div><div id="g-kopf"></div><div id="g-woche" role="group" aria-label="Week"></div>
+    <div class="spiel"><div id="g-tag"></div><aside><figure id="g-zitat"></figure><div id="g-rest"></div></aside></div>
+    <section id="g-wissen" aria-label="Daily brief"></section>
+  </main>
+  <main id="s-recovery" class="band" hidden><h1>Recovery</h1><div id="recovery"></div></main>
+  <main id="s-ausdauer" class="band" hidden>
+    <div class="kopf"><h1>Endurance</h1><label class="seit" for="vergleich">Compare with<input type="date" id="vergleich"></label></div>
+    <div id="fortschritt"></div><div id="form"></div><h2 class="abstand">Heart rate zones</h2><div id="zonen"></div>
+  </main>
+  <main id="s-kraft" class="band" hidden>
+    <h1>Strength</h1>
+    <input type="file" id="gymdatei" accept=".csv,text/csv" hidden><div id="kraft"></div>
+  </main>
+  <main id="s-einheiten" class="band" hidden><h1>Sessions</h1><div id="letzte"></div></main>
+  <main id="s-einstellungen" class="band" hidden>
+    <h1>Settings</h1>
+    <div class="gruppen">
+      <section><h2>Home</h2><div id="e-karten" class="liste"></div></section>
+      <section><h2>Values on the right</h2><div id="e-werte" class="liste"></div></section>
+      <section><h2>Colours</h2><div id="e-farben" class="liste"></div></section>
+      <section><h2>Background</h2><div class="liste">
+        <div class="reihe"><span>Picture</span><span class="knoepfe"><button type="button" id="bildneu">Choose</button><button type="button" id="bildweg" hidden>Reset</button></span><input type="file" id="bildwahl" accept="image/*" hidden></div>
+        <div class="reihe"><label for="e-dunkel">Darken</label><input type="range" id="e-dunkel" min="0" max="80" step="5"></div></div></section>
+      <section><h2>Personal</h2><div class="liste">
+        <div class="reihe"><label for="e-name">Name</label><input id="e-name" maxlength="30" autocomplete="off"></div>
+        <div class="reihe"><label for="e-schlaf">Sleep goal in hours</label><input type="number" id="e-schlaf" min="4" max="12" step="0.5"></div>
+        <div class="reihe"><label for="e-schritte">Step goal</label><input type="number" id="e-schritte" min="1000" max="50000" step="500"></div></div></section>
+      <section><h2>Connections</h2><div class="liste">
+        <div class="reihe"><span id="fuss"></span><button id="ab" type="button">Sign out</button></div>
+        <div class="reihe"><span id="todoist-an"></span><button id="todoist-ab" type="button" hidden>Disconnect</button></div>
+        <div class="reihe"><span id="garmin-an"></span></div>
+        <div class="reihe"><span id="kalender-an"></span></div></div>
+        <button type="button" id="e-standard">Reset all settings</button></section>
+    </div>
+  </main>
+</div>
+
+<dialog id="detail" aria-labelledby="dtitel"></dialog>
+<div id="tipp" role="status" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script src="facts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
