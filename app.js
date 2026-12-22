@@ -7,6 +7,11 @@ const API = lokal && frage.has('test') ? '/api/v1/athlete/0' : 'https://interval
 const SPEICHER = 'training.schluessel';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// Als Datei geoeffnet teilen sich alle HTML-Dateien des PCs einen Speicher. Darum bleiben dort keine Schluessel, es gibt nur den Weg zur Webseite.
+if (location.protocol === 'file:') {
+  for (const k of [SPEICHER, 'training.todoist', 'training.abgehakt']) try { localStorage.removeItem(k); } catch { }
+  $('#keyform').innerHTML = '<h1>My Training</h1><p>The dashboard has moved to its website. Keys saved in this file version have been removed.</p><a class="voll" href="https://ppatrick7.github.io/dashboard/">Open the website</a>';
+}
 let key = null; try { key = localStorage.getItem(SPEICHER); } catch { }
 
 async function api(pfad, opt = {}, ohneAthlet) {
@@ -141,7 +146,8 @@ function zeigeEinstellungen() {
   const reihe = (art, namen) => ein[art].map((id, i) => `<div class="reihe"><span>${namen[id]}</span><span class="knoepfe">${id === 'spruch' ? '' : `<button type="button" class="rund" data-rauf="${art}:${id}" aria-label="Move ${namen[id]} up"${i ? '' : ' disabled'}>↑</button><button type="button" class="rund" data-runter="${art}:${id}" aria-label="Move ${namen[id]} down"${i < ein[art].filter(x => x !== 'spruch').length - 1 ? '' : ' disabled'}>↓</button>`}<button type="button" class="schalter" role="switch" data-an="${id}" aria-checked="${an(id)}" aria-label="Show ${namen[id]}"></button></span></div>`).join('');
   $('#e-karten').innerHTML = reihe('karten', KARTEN); $('#e-werte').innerHTML = reihe('werte', WERTE);
   $('#e-farben').innerHTML = [['akzent', 'Accent'], ['lauf', 'Running'], ['rad', 'Cycling'], ['kraft', 'Strength']].map(([k, n]) => `<div class="reihe farbreihe"><span>${n}</span><span class="tupfen" role="group" aria-label="${n}">${Object.entries(FARBEN).map(([f, [t, c]]) => `<button type="button" data-farbe="${k}:${f}" style="background:${c}" aria-label="${t}" aria-pressed="${ein[k] === f}"></button>`).join('')}</span></div>`).join('');
-  $('#todoist-an').textContent = tdKey ? 'Todoist, connected' : 'Todoist, connect it in Game Plan'; $('#todoist-ab').hidden = !tdKey; $('#garmin-an').textContent = window.GARMIN && !window.GARMIN.beispiel ? `Garmin, updated ${kurz(tag(window.GARMIN.stand))} ${window.GARMIN.stand.slice(11)}` : 'Garmin, connect it in Recovery'; $('#kalender-an').textContent = kalStand ? `iPhone calendar, updated ${kurz(tag(kalStand))} ${kalStand.slice(11)}` : location.protocol === 'file:' || lokal ? 'iPhone calendar, connect it in Game Plan' : 'iPhone calendar, only on your PC';
+  $('#ab').textContent = 'Sign out'; delete $('#ab').dataset.sicher;
+  $('#todoist-an').textContent = tdKey ? 'Todoist, connected' : 'Todoist, connect it in Game Plan'; $('#todoist-ab').hidden = !tdKey; $('#garmin-an').textContent = window.GARMIN && !window.GARMIN.beispiel ? `Garmin, updated ${kurz(tag(window.GARMIN.stand))} ${window.GARMIN.stand.slice(11)}` : 'Garmin, connect it in Recovery'; $('#kalender-an').textContent = kalStand ? `iPhone calendar, updated ${kurz(tag(kalStand))} ${kalStand.slice(11)}` : 'iPhone calendar, not connected';
   $('#e-dunkel').value = ein.dunkel; $('#e-name').value = ein.name || vorname; $('#e-schlaf').value = ein.schlaf; $('#e-schritte').value = ein.schritte;
 }
 $('#e-dunkel').addEventListener('input', ev => einSetzen({ dunkel: +ev.target.value }));
@@ -330,7 +336,7 @@ async function bildSetzen(datei) {
   } catch { melde('This picture can’t be opened. Try a JPG or PNG.'); }
 }
 $('#bildwahl').addEventListener('change', ev => { if (ev.target.files[0]) bildSetzen(ev.target.files[0]); ev.target.value = ''; });
-bildZeigen(); seite();
+bildZeigen();
 
 async function springe(n) {
   stelle = n ? plus(stelle, 7 * n) : heute(); zeigeWoche(); $(n > 0 ? '#vor' : '#zurueck').focus({ preventScroll: true });
@@ -574,7 +580,7 @@ function garminSetzen() {
   const k = Object.keys(tage).sort(); window.GARMIN = k.length ? { stand, tage: Object.fromEntries(k.map(d => [d, tage[d]])) } : undefined; mischen();
 }
 function garminLaden() {
-  if (location.protocol !== 'file:' && !lokal || window.GARMIN?.beispiel) return;
+  if (!lokal || window.GARMIN?.beispiel) return;
   const s = document.createElement('script'); s.src = '../daten/garmin.js?' + Date.now();
   s.onload = () => { s.remove(); garminDatei = window.GARMIN; garminSetzen(); if (garminDatei?.stand !== garminStand) { garminStand = garminDatei?.stand; zeigeRecovery(); zeigeHeute(); zeigeForm(); } }; s.onerror = () => s.remove(); document.head.append(s);
 }
@@ -643,7 +649,7 @@ function zeigeRecovery() {
 // ---------- iPhone-Kalender: kalender-holen.ps1 legt die freigegebenen Kalender auf diesem PC in ../daten/kalender.js ab ----------
 let kalStand = '', kalListe = [];
 function kalenderLaden() {
-  if (location.protocol !== 'file:' && !lokal) return;
+  if (!lokal) return;
   const s = document.createElement('script'); s.src = '../daten/kalender.js?' + Date.now();
   s.onload = () => { s.remove(); const k = window.KALENDER; if (!k || k.stand === kalStand) return; kalStand = k.stand; try { kalListe = (k.kalender || []).flatMap(icsLesen); } catch (e) { console.error(e); kalListe = []; } zeigeHeute(); zeigePlan(); }; s.onerror = () => s.remove(); document.head.append(s);
 }
@@ -701,7 +707,6 @@ function wochenTermine(m) {
   const h = heute(), l = [0, 1, 2, 3, 4, 5, 6].map(i => plus(m, i)).filter(d => d >= h || plus(m, 6) < h).flatMap(d => termineAm(d).map(x => ({ ...x, d }))); if (!l.length) return '';
   return `<ul class="termine">${l.slice(0, l.length > 3 ? 2 : 3).map(x => `<li><button type="button" data-tag="${iso(x.d)}"><b>${iso(x.d) === iso(h) ? 'Today' : fmt(x.d, { weekday: 'short' })}</b><span>${esc(x.titel)}</span><small>${x.von || 'all day'}</small></button></li>`).join('')}${l.length > 3 ? `<li><button type="button" data-tag="${iso(l[2].d)}"><b></b><span class="mehr">${l.length - 2} more this week</span></button></li>` : ''}</ul>`;
 }
-const kalenderHinweis = () => kalStand || !(location.protocol === 'file:' || lokal) ? '' : '<section class="g-karte g-hinweis"><h2>Add your iPhone calendar</h2><p>Your appointments then show up here and in This week.</p><ol><li>On your iPhone, open Calendar and tap Calendars at the bottom.</li><li>Tap the info button next to your calendar, turn on Public Calendar and share the link to yourself.</li><li>On this PC, run <code>kalender-verbinden.cmd</code> in the <code>sport</code> folder and paste the link.</li></ol><p class="klein">Anyone who has this long link can read that calendar. You can turn it off again at any time.</p></section>';
 
 // ---------- Game Plan: Aufgaben direkt aus Todoist ----------
 const TD = API.startsWith('/') ? '/todoist/api/v1' : 'https://api.todoist.com/api/v1', TDKEY = 'training.todoist';
@@ -763,7 +768,7 @@ function zeigePlan() {
     ${!tdKey ? '' : auf.length ? karte('To-do', auf, true) : `<section class="g-karte"><h3>To-do</h3><p>${todos ? istH ? 'Nothing due today.' : 'No tasks on this day.' : tdFehler ? '' : 'Loading …'}</p></section>`}${tdKey && tdFehler ? `<p class="fehler">${esc(tdFehler)}</p>` : ''}`;
   const nah = T.filter(x => nochDa(x) && x.tag > hi && x.tag !== di && x.tag <= iso(plus(h, 14))), ohne = T.filter(x => nochDa(x) && !x.tag && !(istH && istHeute(x))), spaeter = T.filter(x => nochDa(x) && x.tag > iso(plus(h, 14)) && x.tag !== di);
   const rest = $('#g-rest'), hat = !!$('#todoistform');
-  if (tdKey) rest.innerHTML = karte('Coming up', nah) + karte('No date', ohne) + karte('Later', spaeter) + kalenderHinweis(); else rest.innerHTML = kalenderHinweis();
+  if (tdKey) rest.innerHTML = karte('Coming up', nah) + karte('No date', ohne) + karte('Later', spaeter); else rest.innerHTML = '';
   if (tdKey) $('#g-todoist').innerHTML = ''; else if (!hat) $('#g-todoist').innerHTML = form;
   rest.hidden = !rest.innerHTML; zeigeWissen();
 }
@@ -965,7 +970,7 @@ document.addEventListener('click', async ev => {
   else if (b.id === 'loesung') { offen = true; zeigeWissen(); $('[data-noch="cap"]').focus(); }
   else if (b.id === 'garminbeispiel') { window.GARMIN = garminBeispiel(); zeigeRecovery(); }
   else if (b.id === 'garminweg') { window.GARMIN = undefined; garminSetzen(); zeigeRecovery(); }
-  else if (b.id === 'ab') { try { localStorage.removeItem(SPEICHER); } catch { } location.reload(); }
+  else if (b.id === 'ab') { if (!('sicher' in s)) { s.sicher = ''; b.textContent = 'Sign out and clear all?'; return; } try { Object.keys(localStorage).filter(k => k.startsWith('training.')).forEach(k => localStorage.removeItem(k)); } catch { } location.reload(); }
 });
 $('#keyform').addEventListener('submit', async ev => {
   ev.preventDefault(); const b = ev.target.querySelector('button'), f = $('#key'); key = f.value.replace(/\s/g, ''); $('#keyfehler').textContent = '';
@@ -985,5 +990,5 @@ async function starten() {
 const frisch = () => { if (document.hidden || !key || !geholt || $('#detail').open || document.body.dataset.seite === 'einstellungen' || (Date.now() - geholt < 18e4 && iso(geholt) === iso(new Date()))) return; if (iso(geholt) !== iso(new Date())) stelle = heute(); starten(); };
 document.addEventListener('visibilitychange', frisch); setInterval(frisch, 6e4);
 if (API.startsWith('/')) { const v = document.createElement('div'); v.id = 'vorschau'; v.textContent = `Preview, test day ${kurz(heute())}`; document.body.append(v); }
-starten();
+seite(); starten();
 }
