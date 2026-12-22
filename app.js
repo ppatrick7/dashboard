@@ -228,8 +228,8 @@ function serie() {
 function zeigeZiele(l, t) {
   const fertig = l.filter(erledigt).length, z = [
     ...(l.length ? [{ n: l.map(e => art(e.type) === 'kraft' ? e.name : artname(e.type)).join(', '), w: fertig === l.length ? 'done' : 'open', p: fertig / l.length, f: 'var(--akzent)' }] : []),
-    { n: 'Sleep', w: t?.sleepSecs ? `${Math.floor(Math.round(t.sleepSecs / 60) / 60)}h${zwei(Math.round(t.sleepSecs / 60) % 60)} of ${ein.schlaf.toLocaleString('en-GB')} h` : 'no data today', p: (t?.sleepSecs || 0) / 3600 / ein.schlaf, f: '#c77dff' },
-    { n: 'Steps', w: t?.steps ? `${t.steps.toLocaleString('en-GB')} of ${ein.schritte.toLocaleString('en-GB')}` : 'no data today', p: (t?.steps || 0) / ein.schritte, f: '#5ac8f5' }];
+    { n: 'Sleep', w: t?.sleepSecs ? `${Math.floor(Math.round(t.sleepSecs / 60) / 60)}h${zwei(Math.round(t.sleepSecs / 60) % 60)} of ${ein.schlaf.toLocaleString('en-GB')} h` : `– of ${ein.schlaf.toLocaleString('en-GB')} h`, p: (t?.sleepSecs || 0) / 3600 / ein.schlaf, f: '#c77dff' },
+    { n: 'Steps', w: t?.steps ? `${t.steps.toLocaleString('en-GB')} of ${ein.schritte.toLocaleString('en-GB')}` : `– of ${ein.schritte.toLocaleString('en-GB')}`, p: (t?.steps || 0) / ein.schritte, f: '#5ac8f5' }];
   const ok = z.filter(x => x.p >= 1).length;
   $('#ziele').innerHTML = `<div class="zeile"><h3>Daily goals</h3><p>${ok} of ${z.length}</p></div><svg class="ringe" viewBox="0 0 140 140" role="img" aria-label="${ok} of ${z.length} goals reached">${z.map((x, i) => { const R = 61 - i * 17; return `<circle cx="70" cy="70" r="${R}" style="stroke:${x.f};opacity:.22"/>${x.p > 0 ? `<circle cx="70" cy="70" r="${R}" pathLength="100" transform="rotate(-90 70 70)" style="stroke:${x.f};stroke-dasharray:${Math.min(100, x.p * 100)} 200"/>` : ''}`; }).join('')}</svg><ul>${z.map(x => `<li><i style="background:${x.f}"></i><span>${esc(x.n)}</span><small>${x.p >= 1 ? '✓ ' : ''}${esc(x.w)}</small></li>`).join('')}</ul>`;
 }
