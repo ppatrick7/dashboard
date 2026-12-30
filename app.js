@@ -319,9 +319,61 @@ function seite() {
   const s = SEITEN.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start';
   SEITEN.forEach(x => $('#s-' + x).hidden = x !== s); document.body.dataset.seite = s; if (s === 'einstellungen') zeigeEinstellungen(); if (s === 'plan' && geholt) { zeigePlan(); weltLaden(); } if (s === 'einheiten' && geholt) zeigeLetzte(); if (s === 'helfer' && geholt) { zeigeHelfer(); ekLaden(); }
   document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + s ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
-  scrollTo(0, 0);
+  scrollTo(0, 0); auftritt();
 }
 addEventListener('hashchange', seite);
+
+// ---------- Auftritt: Beim Oeffnen einer Seite zaehlen die Werte hoch und die Grafiken bauen sich auf ----------
+// Nur beim Wechsel der Seite und beim ersten Laden, nie beim Auffrischen. Wird waehrenddessen neu gezeichnet, geht es an derselben Stelle weiter.
+const AUFTRITT = 700, ZAEHLT = '.zahl,.gross,.ring,.saeulen b,.saeulen u,.stapel b,.sw b,.zonen strong,.steig strong,.rang b:nth-last-child(2),.anteile b,.anteile span,#ziele small,.g-rechts b';
+const WACHSEN = [
+  ['.naechte i,.turm button,.saeulen i,.stapel i,.profil i', { height: 0, minHeight: 0 }, {}],
+  ['.rang i,.steig i,.rhythmus i,.rhythmus s', { width: 0 }, {}],
+  ['.sz .balken', { transform: 'scaleY(0)' }, {}],
+  ['[pathLength]', { strokeDasharray: '0 200' }, {}],
+  ['.linie,.anteil,figure svg:not(#g1),.block>svg', { clipPath: 'inset(-12px 100% -12px -12px)' }, { clipPath: 'inset(-12px -12px -12px -12px)' }],
+  ['#g1', { clipPath: 'inset(100% -12px -12px -12px)' }, { clipPath: 'inset(-12px -12px -12px -12px)' }]];
+// Zahlen nach " of " sind Ziele und bleiben stehen, "Zone 2" ist kein Wert. Minuten in 26:29 und 8h05 bleiben zweistellig.
+function teilwert(text, p) {
+  if (text.includes('Zone')) return text;
+  const [vor, ...ziel] = text.split(' of ');
+  return [vor.replace(/\d{1,3}(?:,\d{3})+|\d+\.\d+|\d+/g, (z, i) => {
+    const w = parseFloat(z.replace(/,/g, '')) * p;
+    if (z.includes(',')) return Math.round(w).toLocaleString('en-GB');
+    if (z.includes('.')) return w.toFixed(z.split('.')[1].length);
+    return String(Math.round(w)).padStart(z[0] === '0' || /[:h]/.test(vor[i - 1] || '') ? z.length : 1, '0');
+  }), ...ziel].join(' of ');
+}
+// Jeder Bereich laeuft einmal, sobald er ins Bild kommt. Bereiche werden ueber ihre Stelle auf der Seite gemerkt, denn neu gezeichnete sind neue Elemente.
+const BEREICH = '#s-start .glas,#g-kopf,.g-sport,#fortschritt>div,figure,.zonen>div,.felder>div,.rang>div,.steig button,.block>svg,.rkopf>*,.gross,.saeulen,.schlafph,.anteil,.anteile,.rhythmus,.sz';
+let auftrittAus = null;
+function auftritt() {
+  auftrittAus?.();
+  const m = $('#s-' + document.body.dataset.seite); if (!geholt || !m.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const gesehen = new Set(), laeuft = new Map(), echt = new WeakMap(), bewegt = new WeakSet(), in_ = (b, w) => [...(b.matches(w) ? [b] : []), ...b.querySelectorAll(w)]; let bild = 0;
+  const bereiche = () => [...m.querySelectorAll(BEREICH)].filter(b => !b.parentElement.closest(BEREICH));
+  const fertig = i => { const l = laeuft.get(i); laeuft.delete(i); l.texte.forEach(n => n.data = echt.get(n)); l.breit.forEach(e => e.style.minWidth = ''); };
+  const takt = () => {
+    const B = bereiche(), jetzt = performance.now();
+    for (const [i, l] of laeuft) {
+      const z = jetzt - l.start, p = 1 - (1 - z / AUFTRITT) ** 3, b = B[i]; if (z >= AUFTRITT || !b) { fertig(i); continue; }
+      for (const [wahl, von, bis] of WACHSEN) for (const e of in_(b, wahl)) if (!bewegt.has(e)) { bewegt.add(e); e.animate([von, bis], { duration: AUFTRITT, easing: 'cubic-bezier(.2,.8,.2,1)' }).currentTime = z; }
+      const werte = in_(b, ZAEHLT);
+      // Breite festhalten, sonst brechen Zeilen beim Zaehlen um.
+      werte.filter(e => !l.breit.has(e)).map(e => [e, e.getBoundingClientRect().width]).forEach(([e, w]) => { l.breit.add(e); e.style.minWidth = w + 'px'; });
+      for (const e of werte) { const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const n = w.currentNode; if (n.parentElement.matches('.gross small')) continue; if (!echt.has(n)) echt.set(n, n.data); l.texte.add(n); n.data = teilwert(echt.get(n), p); } }
+    }
+    cancelAnimationFrame(bild); bild = laeuft.size ? requestAnimationFrame(takt) : 0;
+  };
+  const sicht = () => {
+    const neu = bereiche().map((b, i) => [i, b.getBoundingClientRect()]).filter(([i, r]) => !gesehen.has(i) && r.height && r.top < innerHeight && r.bottom > 0); if (!neu.length) return;
+    // Im Hintergrund steht requestAnimationFrame still, dann setzt der Wecker die echten Werte.
+    for (const [i] of neu) { gesehen.add(i); laeuft.set(i, { start: performance.now(), texte: new Set(), breit: new Set() }); } takt(); setTimeout(takt, AUFTRITT + 100);
+  };
+  addEventListener('scroll', sicht, { passive: true });
+  auftrittAus = () => { removeEventListener('scroll', sicht); cancelAnimationFrame(bild); [...laeuft.keys()].forEach(fertig); auftrittAus = null; };
+  sicht();
+}
 
 // ---------- Titelbild: bleibt nur in diesem Browser ----------
 const BILD = 'training.titelbild';
@@ -1028,9 +1080,10 @@ $('#keyform').addEventListener('submit', async ev => {
 });
 
 async function starten() {
+  const erstes = !geholt;
   $('#anmelden').hidden = !!key; $('#app').hidden = !key; if (!key) return;
   const b = $('#neu'); b.disabled = true; b.classList.add('dreht'); if (!geholt) $('#spruch').textContent = 'Loading …';
-  try { await laden(); melde(''); malen(); zeigeForm(); if (document.body.dataset.seite === 'einstellungen') zeigeEinstellungen(); zeigeLetzte(); zeigeZonen(); zeigeKraft(); zeigeRecovery(); artenErkennen(); garminLaden(); kalenderLaden(); todosLaden(); if (document.body.dataset.seite === 'plan') weltLaden(); if (document.body.dataset.seite === 'helfer') { zeigeHelfer(); ekLaden(); } $('#fuss').textContent = `Intervals.icu, updated ${fmt(geholt, { hour: '2-digit', minute: '2-digit' })}`; }
+  try { await laden(); melde(''); malen(); zeigeForm(); if (document.body.dataset.seite === 'einstellungen') zeigeEinstellungen(); zeigeLetzte(); zeigeZonen(); zeigeKraft(); zeigeRecovery(); if (erstes) auftritt(); artenErkennen(); garminLaden(); kalenderLaden(); todosLaden(); if (document.body.dataset.seite === 'plan') weltLaden(); if (document.body.dataset.seite === 'helfer') { zeigeHelfer(); ekLaden(); } $('#fuss').textContent = `Intervals.icu, updated ${fmt(geholt, { hour: '2-digit', minute: '2-digit' })}`; }
   catch (e) { if (e.code === 401 || e.code === 403) { key = null; $('#app').hidden = true; $('#anmelden').hidden = false; $('#keyfehler').textContent = fehlertext(e); }
     if (!e.code && !(e instanceof TypeError)) console.error(e); melde(fehlertext(e)); if (!geholt) $('#spruch').textContent = 'No data'; }
   b.disabled = false; b.classList.remove('dreht');
