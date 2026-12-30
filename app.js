@@ -894,6 +894,18 @@ async function todoistVerbinden() {
 // Liegt als Kommentare in einem eigenen Todoist-Projekt: auf allen Geraeten gleich, aber nicht zwischen den Aufgaben im Widget. Abgehaktes beginnt mit einem Haken.
 const EKNAME = 'Shopping list', EKOK = '✓ '; let ek = null, ekId = '', ekFehler = '', ekOffen = 0, ekKette = Promise.resolve();
 const ekText = e => e.projekt ? 'Todoist can’t create the list. Your plan may have reached its project limit.' : tdText(e);
+// Geschaefte: Name, Adresse bei marktguru, Farbe. Dahinter liegt immer das aktuelle Flugblatt.
+const LAEDEN = [['Billa', 'billa', '#ffd60a'], ['Billa Plus', 'billa-plus', '#ff9f45'], ['Spar', 'spar', '#30d158'], ['Eurospar', 'eurospar', '#4cd9b0'], ['Interspar', 'interspar', '#a5e05a'], ['Hofer', 'hofer', '#5ac8f5'], ['Lidl', 'lidl', '#6aa8ff'], ['dm', 'dm', '#c77dff']];
+$('#prospekte').innerHTML = LAEDEN.map(([n, s, f]) => `<a href="https://www.marktguru.at/rp/${s}-prospekte" target="_blank" rel="noopener noreferrer" style="--m:${f}"><i></i>${n}<span aria-hidden="true">↗</span></a>`).join('');
+// Sucht nur nach dem Artikel, ohne Menge: "2x Milch" und "Mehl 1 kg" werden zu "Milch" und "Mehl".
+const MENGE = '\\d+(?:[.,]\\d+)?\\s*(?:x|kg|dag|g|l|ml|stk\\.?|pkg\\.?)?', ekSuche = t => 'https://www.marktguru.at/search/' + encodeURIComponent(t.replace(new RegExp(`^${MENGE}\\s+`, 'i'), '').replace(new RegExp(`\\s+${MENGE}$`, 'i'), '') || t);
+// Ein Rabatt steht hinter dem Namen: "Butter | Hofer | 2+2 gratis | 34 % | until JJJJ-MM-TT". Pflicht ist nur das Geschaeft.
+// Das Angebot ist freier Text, deshalb werden Datum und Prozent von hinten gelesen.
+function ekLesen(c) {
+  const [text, laden, ...r] = c.split(' | '), letzt = m => { const w = r.at(-1)?.match(m)?.[1]; if (w) r.pop(); return w || ''; }; if (!LAEDEN.some(l => l[0] === laden)) return { text: c };
+  const bis = letzt(/^until (\d{4}-\d\d-\d\d)$/), prozent = letzt(/^(\d{1,2}) %$/); return { text, rabatt: { laden, angebot: r.join(' '), prozent, bis: bis && !isNaN(tag(bis)) ? bis : '' } };
+}
+const ekInhalt = ({ ok, text, rabatt: r }) => (ok ? EKOK : '') + [text, ...(r ? [r.laden, r.angebot, r.prozent && r.prozent + ' %', r.bis && 'until ' + r.bis] : [])].filter(Boolean).join(' | ');
 async function ekProjekt(neu) {
   if (!ekId) ekId = String((await tdAlle('/projects?limit=200')).find(p => p.name === EKNAME && !p.is_archived && !p.is_deleted)?.id || '');
   if (!ekId && neu) try { ekId = String((await td('/projects', { method: 'POST', body: JSON.stringify({ name: EKNAME }) })).id); } catch (e) { if ([400, 403].includes(e.code)) e.projekt = true; throw e; }
@@ -902,7 +914,7 @@ async function ekProjekt(neu) {
 async function ekHolen() {
   const p = await ekProjekt(); if (!p) return [];
   const l = await tdAlle(`/comments?project_id=${encodeURIComponent(p)}&limit=200`);
-  return l.filter(x => !x.is_deleted && String(x.content || '').trim()).sort((a, b) => String(a.posted_at || '').localeCompare(String(b.posted_at || ''))).map(x => { const c = String(x.content), ok = c.startsWith(EKOK); return { id: String(x.id), text: ok ? c.slice(EKOK.length) : c, ok }; });
+  return l.filter(x => !x.is_deleted && String(x.content || '').trim()).sort((a, b) => String(a.posted_at || '').localeCompare(String(b.posted_at || ''))).map(x => { const c = String(x.content), ok = c.startsWith(EKOK); return { id: String(x.id), ok, ...ekLesen(ok ? c.slice(EKOK.length) : c) }; });
 }
 async function ekLaden() {
   if (!tdKey || ekOffen) return;
@@ -915,19 +927,51 @@ function ekTun(tun, zurueck) {
   ekKette = ekKette.then(tun).catch(e => { zurueck(); meldung('Not saved. ' + ekText(e)); }).then(() => { ekOffen--; zeigeHelfer(); });
 }
 const ekSenden = (pfad, daten) => td('/comments' + pfad, { method: 'POST', body: JSON.stringify(daten) });
-function ekHaken(x) { const ok = x.ok = !x.ok; ekTun(() => x.id && ekSenden('/' + encodeURIComponent(x.id), { content: (ok ? EKOK : '') + x.text }), () => { x.ok = !ok; }); }
+const ekSichern = (x, zurueck) => { const content = ekInhalt(x); ekTun(() => x.id && ekSenden('/' + encodeURIComponent(x.id), { content }), zurueck); };
+function ekHaken(x) { const ok = x.ok = !x.ok; ekSichern(x, () => { x.ok = !ok; }); }
 function ekNeu(roh) {
-  const t = roh.replace(/\s+/g, ' ').replace(/^[\s✓]+/, '').trim(); if (!t || !ek) return;
+  const t = roh.replace(/\|/g, '/').replace(/\s+/g, ' ').replace(/^[\s✓]+/, '').trim(); if (!t || !ek) return;
   const da = ek.find(x => x.text.toLowerCase() === t.toLowerCase()); if (da) return da.ok ? ekHaken(da) : meldung(`${da.text} is already on the list.`);
   const x = { id: '', text: t, ok: false }; ek.push(x); ekTun(async () => { x.id = String((await ekSenden('', { project_id: await ekProjekt(true), content: t })).id); }, () => { ek = ek.filter(y => y !== x); });
 }
 function ekWeg(l) { for (const x of l) { const i = ek.indexOf(x); ek.splice(i, 1); ekTun(() => x.id && td('/comments/' + encodeURIComponent(x.id), { method: 'DELETE' }), () => ek.splice(i, 0, x)); } }
+// Rabatt zu einem Artikel eintragen, aendern oder entfernen.
+let ekAuf = null;
+function ekOeffnen(x) {
+  const r = x.rabatt || {}, d = $('#detail'); ekAuf = x;
+  d.innerHTML = `<form id="ekrabatt" class="di"><div class="dz"><h2 id="dtitel">${esc(x.text)}</h2><button type="button" data-zu aria-label="Close">×</button></div>
+    <a class="suchen" href="${esc(ekSuche(x.text))}" target="_blank" rel="noopener noreferrer">${LUPE}Find deals</a>
+    <div class="laeden" role="group" aria-label="Store">${LAEDEN.map(([n, , f]) => `<button type="button" data-ekladen="${n}" style="--m:${f}" aria-pressed="${r.laden === n}">${n}</button>`).join('')}</div>
+    <div class="rfelder"><div class="reihe"><label for="r-angebot">Deal</label><input id="r-angebot" maxlength="60" autocomplete="off" placeholder="0.99 or 2+2 free" value="${esc(r.angebot)}"></div><div class="reihe"><label for="r-prozent">Discount in %</label><input id="r-prozent" inputmode="numeric" maxlength="5" autocomplete="off" value="${r.prozent || ''}"></div><div class="reihe"><label for="r-bis">Valid until</label><input type="date" id="r-bis" value="${r.bis || ''}"></div></div>
+    <p class="fehler" id="dfehler" role="alert"></p><div class="tknoepfe">${x.rabatt ? '<button type="button" class="weg-damit" id="r-weg">Remove deal</button>' : '<button type="button" data-zu>Cancel</button>'}<button class="voll">Save</button></div></form>`;
+  if (!d.open) d.showModal();
+}
+function ekRabatt(weg) {
+  const wert = id => $(id).value.replace(/[\s€%−-]/g, '').replace(',', '.'), nein = (t, id) => { $('#dfehler').textContent = t; $(id)?.focus(); }; let neu;
+  if (!weg) {
+    const laden = $('[data-ekladen][aria-pressed=true]')?.dataset.ekladen, roh = $('#r-angebot').value.replace(/\|/g, '/').replace(/\s+/g, ' ').trim(), bis = $('#r-bis').value; let angebot = roh, prozent = wert('#r-prozent');
+    // Nur eine Zahl ist ein Preis, nur Prozent gehoert ins Prozentfeld, alles andere bleibt, wie es ist.
+    const geld = roh.match(/^€? ?(\d{1,4})(?:[.,](\d{1,2}))? ?€?$/), proz = roh.match(/^[-−–]? ?(\d{1,2}) ?%$/);
+    if (geld) angebot = `${+geld[1]}.${(geld[2] || '').padEnd(2, '0')} €`; else if (proz && !prozent) { angebot = ''; prozent = proz[1]; }
+    if (!laden) return nein('Please choose a store.', '[data-ekladen]');
+    if (prozent && !(/^\d{1,2}$/.test(prozent) && +prozent)) return nein('Please enter a discount from 1 to 99.', '#r-prozent');
+    if ($('#r-bis').validity.badInput) return nein('Please enter the full date.', '#r-bis');
+    if (bis && bis < iso(heute())) return nein('This date has already passed.', '#r-bis');
+    neu = { laden, angebot, prozent: prozent && String(+prozent), bis };
+  }
+  $('#detail').close();
+  // Die Liste kann inzwischen neu geladen sein, deshalb den Artikel noch einmal suchen.
+  const x = ek?.find(y => y === ekAuf || (y.id && y.id === ekAuf.id)); if (!x) return meldung('This item is no longer on the list.');
+  const alt = x.rabatt; x.rabatt = neu; ekSichern(x, () => { x.rabatt = alt; });
+}
+const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.500" cy="10.500" r="6"/><path d="M15 15l5 5"/></svg>';
+const rabattText = r => { const hi = iso(heute()); return [r.angebot && r.angebot.replace(/^(\d+\.\d\d) €$/, '€$1'), r.prozent && `−${r.prozent}%`, r.bis && (r.bis < hi ? `ended ${kurz(tag(r.bis))}` : r.bis === hi ? 'ends today' : `until ${kurz(tag(r.bis))}`).replace(/ /g, '\u00a0')].filter(Boolean).join(', '); };
 function zeigeHelfer() {
-  const l = ek || [], auf = l.filter(x => !x.ok), ok = l.filter(x => x.ok), f = document.activeElement?.dataset?.ek;
-  const reihe = x => { const i = l.indexOf(x); return `<li class="${x.ok ? 'erl' : ''}"><button type="button" role="checkbox" aria-checked="${x.ok}" data-ek="${i}"><span class="haken${x.ok ? ' an' : ''}"></span><span class="text">${esc(x.text)}</span></button><button type="button" data-ekweg="${i}" aria-label="Remove ${esc(x.text)}" title="Remove">×</button></li>`; };
+  const l = ek || [], auf = l.filter(x => !x.ok), ok = l.filter(x => x.ok), { ek: f, ekauf: g } = document.activeElement?.dataset || {};
+  const reihe = x => { const i = l.indexOf(x); const r = x.rabatt; return `<li class="${x.ok ? 'erl' : ''}"><button type="button" role="checkbox" aria-checked="${x.ok}" aria-label="${esc(x.text)}" data-ek="${i}"><span class="haken${x.ok ? ' an' : ''}"></span></button><button type="button" class="text" data-ekauf="${i}">${esc(x.text)}${r ? `<small class="${r.bis && r.bis < iso(heute()) ? 'vorbei' : ''}" style="--m:${LAEDEN.find(l => l[0] === r.laden)[2]}"><i>${r.laden}</i>${esc(rabattText(r))}</small>` : ''}</button><a href="${esc(ekSuche(x.text))}" target="_blank" rel="noopener noreferrer" aria-label="Find deals for ${esc(x.text)}" title="Find deals">${LUPE}</a><button type="button" data-ekweg="${i}" aria-label="Remove ${esc(x.text)}" title="Remove">×</button></li>`; };
   $('#ekform').hidden = !tdKey || !ek; $('#ek-zahl').textContent = !l.length ? '' : auf.length ? `${auf.length} open` : 'all done';
   $('#ek-liste').innerHTML = !tdKey ? '<p>The list is saved in your Todoist, so it is the same on every device.</p><a href="#plan" class="verbinden">Connect Todoist</a>' : `${ekFehler ? `<p class="fehler">${esc(ekFehler)}</p>` : ''}${l.length ? `<ul class="ek">${[...auf, ...ok].map(reihe).join('')}</ul>${ok.length ? `<button type="button" class="still" id="ek-raus">Remove ${ok.length} ticked</button>` : ''}` : ek ? '<p>Nothing on the list.</p>' : ekFehler ? '' : '<p>Loading …</p>'}`;
-  if (f) $(`[data-ek="${f}"]`)?.focus({ preventScroll: true });
+  if (f || g) $(f ? `[data-ek="${f}"]` : `[data-ekauf="${g}"]`)?.focus({ preventScroll: true });
 }
 
 // ---------- Game Plan: Zitat, Welt und Wissen ----------
@@ -1009,7 +1053,7 @@ async function neuSpeichern() {
     $('#detail').close(); stelle = tag(d); malen(); zeigeForm(); zeigeLetzte();
   } catch (e) { b.disabled = false; f.textContent = 'Not saved. ' + fehlertext(e); }
 }
-$('#detail').addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.id === 'todoform') todoSpeichern(); else neuSpeichern(); });
+$('#detail').addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.id === 'todoform') todoSpeichern(); else if (ev.target.id === 'ekrabatt') ekRabatt(); else neuSpeichern(); });
 $('#ekform').addEventListener('submit', ev => { ev.preventDefault(); const f = $('#ek-neu'); ekNeu(f.value); f.value = ''; f.focus(); });
 $('#g-todoist').addEventListener('submit', ev => { ev.preventDefault(); todoistVerbinden(); });
 $('#detail').addEventListener('change', ev => { if (ev.target.id === 'n-sport') neuAnpassen(true); else if (ev.target.id === 'n-art') neuAnpassen(); });
@@ -1053,6 +1097,9 @@ document.addEventListener('click', async ev => {
   else if (b.id === 'bildweg') { try { localStorage.removeItem(BILD); } catch { } bildZeigen(); }
   else if (s.ek) ekHaken(ek[+s.ek]);
   else if (s.ekweg) ekWeg([ek[+s.ekweg]]);
+  else if (s.ekauf) ekOeffnen(ek[+s.ekauf]);
+  else if (s.ekladen) document.querySelectorAll('[data-ekladen]').forEach(x => x.setAttribute('aria-pressed', x === b && b.getAttribute('aria-pressed') !== 'true'));
+  else if (b.id === 'r-weg') ekRabatt(true);
   else if (b.id === 'ek-raus') ekWeg(ek.filter(x => x.ok));
   else if (s.todo) todoFertig(s.todo, s.tdtag);
   else if (s.tedit) todoAnsehen(s.tedit);
