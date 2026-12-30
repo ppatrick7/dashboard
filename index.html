@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Vom iPhone-Home-Bildschirm gestartet laeuft die Seite ohne Safari-Leisten, das Hintergrundbild reicht dann bis ganz oben. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Training">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <!-- Diese Seite darf nur mit intervals.icu, Todoist und Wikipedia sprechen. Hier stehen keine persoenlichen Daten. -->
@@ -29,7 +34,7 @@
 <div id="app" hidden>
   <header id="oben">
     <svg class="marke" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 12v8M7 8v16M7 16h18M25 8v16M29 12v8"/></svg>
-    <nav aria-label="Pages"><a href="#start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Home</span></a><a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-4M4 16l2 2 3-4M13 6h7M13 16h7"/></svg><span>Game Plan</span></a><a href="#ausdauer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M7 15l4-5 3 3 5-7"/></svg><span>Endurance</span></a><a href="#kraft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M6 12h12M18 7v10M21 10v4"/></svg><span>Strength</span></a><a href="#recovery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg><span>Recovery</span></a><a href="#einheiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Sessions</span></a><a href="#einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg><span>Settings</span></a></nav>
+    <nav aria-label="Pages"><a href="#start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Home</span></a><a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l2 2 3-4M4 16l2 2 3-4M13 6h7M13 16h7"/></svg><span>Game Plan</span></a><a href="#helfer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.500h14l-1 11.500H6zM9 11V7a3 3 0 0 1 6 0v4"/></svg><span>Daily Helper</span></a><a href="#ausdauer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h16M7 15l4-5 3 3 5-7"/></svg><span>Endurance</span></a><a href="#kraft"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4M6 7v10M6 12h12M18 7v10M21 10v4"/></svg><span>Strength</span></a><a href="#recovery"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg><span>Recovery</span></a><a href="#einheiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Sessions</span></a><a href="#einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg><span>Settings</span></a></nav>
     <button id="neu" type="button" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7"/></svg></button>
   </header>
   <p id="hinweis" class="fehler" role="alert" hidden></p>
@@ -44,24 +49,30 @@
 
   <main id="s-plan" class="band" hidden>
     <div id="g-todoist"></div><div id="g-kopf"></div><div id="g-woche" role="group" aria-label="Week"></div>
-    <div class="spiel"><div id="g-tag"></div><aside><figure id="g-zitat"></figure><div id="g-rest"></div></aside></div>
+    <div class="spiel"><div id="g-tag"></div><aside><div id="g-rest"></div><figure id="g-zitat"></figure></aside></div>
     <section id="g-wissen" aria-label="Daily brief"></section>
   </main>
-  <main id="s-recovery" class="band" hidden><h1>Recovery</h1><div id="recovery"></div></main>
+  <main id="s-helfer" class="band" hidden>
+    <h1>Daily Helper</h1>
+    <section class="g-karte helfer"><div class="zeile"><h2>Shopping list</h2><small id="ek-zahl"></small></div>
+      <form id="ekform" autocomplete="off" hidden><input id="ek-neu" maxlength="200" placeholder="What do you need?" aria-label="New item" autocapitalize="sentences" enterkeyhint="done"><button class="voll">Add</button></form>
+      <div id="ek-liste"></div></section>
+  </main>
+  <main id="s-recovery" class="band" hidden><h1>Recovery</h1><div id="r-inhalt"></div></main>
   <main id="s-ausdauer" class="band" hidden>
     <div class="kopf"><h1>Endurance</h1><label class="seit" for="vergleich">Compare with<input type="date" id="vergleich"></label></div>
     <div id="fortschritt"></div><div id="form"></div><h2 class="abstand">Heart rate zones</h2><div id="zonen"></div>
   </main>
   <main id="s-kraft" class="band" hidden>
     <h1>Strength</h1>
-    <input type="file" id="gymdatei" accept=".csv,text/csv" hidden><div id="kraft"></div>
+    <input type="file" id="gymdatei" accept=".csv,text/csv" hidden><div id="k-inhalt"></div>
   </main>
   <main id="s-einheiten" class="band" hidden><h1>Sessions</h1><div id="letzte"></div></main>
   <main id="s-einstellungen" class="band" hidden>
     <h1>Settings</h1>
     <div class="gruppen">
       <section><h2>Home</h2><div id="e-karten" class="liste"></div></section>
-      <section><h2>Values on the right</h2><div id="e-werte" class="liste"></div></section>
+      <section><h2>Values</h2><div id="e-werte" class="liste"></div></section>
       <section><h2>Colours</h2><div id="e-farben" class="liste"></div></section>
       <section><h2>Background</h2><div class="liste">
         <div class="reihe"><span>Picture</span><span class="knoepfe"><button type="button" id="bildneu">Choose</button><button type="button" id="bildweg" hidden>Reset</button></span><input type="file" id="bildwahl" accept="image/*" hidden></div>

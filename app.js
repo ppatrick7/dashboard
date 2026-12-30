@@ -253,7 +253,7 @@ const fitWort = f => { const j = f.echt - f.alter, n = Math.abs(j).toFixed(1); r
 const KACHEL = {
   erholung({ r, e }) {
     const w = r.wert, wort = w == null ? '' : w >= 75 ? 'Well recovered' : w >= 55 ? 'Normal' : 'Tired', rat = w == null ? 'Wear your watch at night to see your score each morning.' : !e ? 'Enjoy the rest day and sleep well.' : w >= 75 ? istHart(e) ? 'You can push hard today.' : 'Ready for your plan.' : w >= 55 ? 'Stick to your plan.' : istHart(e) ? 'Better move the intervals.' : 'Take it easy today.';
-    return `${bogen('Readiness', w, w, w >= 75 ? '#30d158' : w >= 55 ? '#ffd60a' : '#ff6259')}<div><h3>Readiness</h3>${wort ? `<p class="stark">${wort}</p>` : ''}<p>${rat}</p></div><a class="flaeche" href="#recovery" aria-label="Open recovery"></a>`;
+    return `${bogen('Readiness', w, w, w >= 75 ? '#30d158' : w >= 55 ? '#ffd60a' : '#ff6259')}<div><h3>Readiness</h3>${wort ? `<p class="stark">${wort}</p>` : ''}<p>${rat}</p></div>`;
   },
   vo2() { const vo = well.filter(x => x.vo2max), v = vo[vo.length - 1]; return kachel('VO2max', v ? Math.round(v.vo2max) : '–', v ? `Measured ${kurz(tag(v.id))}` : 'Comes after a run with heart rate', verlauf(vo.map(x => x.vo2max), '#ff8a1f')); },
   serie() { const s = serie(); return kachel('Streak', s, s ? `${s === 1 ? 'workout' : 'workouts'} in a row` : 'Starts with your next workout'); },
@@ -313,10 +313,11 @@ function zeigeHeute() {
 }
 
 // ---------- Seiten ----------
-const SEITEN = ['start', 'plan', 'ausdauer', 'kraft', 'recovery', 'einheiten', 'einstellungen'];
+// Kein Element darf wie eine Seite heissen (id="kraft"), sonst springt der Browser beim Oeffnen dorthin und die Ueberschrift fehlt.
+const SEITEN = ['start', 'plan', 'helfer', 'ausdauer', 'kraft', 'recovery', 'einheiten', 'einstellungen'];
 function seite() {
   const s = SEITEN.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'start';
-  SEITEN.forEach(x => $('#s-' + x).hidden = x !== s); document.body.dataset.seite = s; if (s === 'einstellungen') zeigeEinstellungen(); if (s === 'plan' && geholt) { zeigePlan(); weltLaden(); } if (s === 'einheiten' && geholt) zeigeLetzte();
+  SEITEN.forEach(x => $('#s-' + x).hidden = x !== s); document.body.dataset.seite = s; if (s === 'einstellungen') zeigeEinstellungen(); if (s === 'plan' && geholt) { zeigePlan(); weltLaden(); } if (s === 'einheiten' && geholt) zeigeLetzte(); if (s === 'helfer' && geholt) { zeigeHelfer(); ekLaden(); }
   document.querySelectorAll('nav a').forEach(a => a.getAttribute('href') === '#' + s ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   scrollTo(0, 0);
 }
@@ -521,7 +522,7 @@ function steigerung(u, tageZurueck) { const ab = tageZurueck ? iso(plus(heute(),
 const VERGLEICH = [[1500, 'a car', 'cars'], [6000, 'an elephant', 'elephants'], [30000, 'a humpback whale', 'humpback whales'], [150000, 'a blue whale', 'blue whales']];
 let gymZeichner = [];
 function zeigeKraft() {
-  const tage = krafttage(), G = gymAuswerten(), h = heute(), z = $('#kraft'), jm = iso(h).slice(0, 7), vm = iso(new Date(h.getFullYear(), h.getMonth() - 1, 1)).slice(0, 7), im = m => [...tage].filter(([d, x]) => d.startsWith(m) && !x.offen).map(x => x[1]), monat = im(jm), davor = im(vm), summe = (l, k) => l.reduce((s, x) => s + (x[k] || 0), 0), feld = (n, w, t) => `<div><h3>${n}</h3><p class="zahl">${w}</p><p>${t}</p></div>`;
+  const tage = krafttage(), G = gymAuswerten(), h = heute(), z = $('#k-inhalt'), jm = iso(h).slice(0, 7), vm = iso(new Date(h.getFullYear(), h.getMonth() - 1, 1)).slice(0, 7), im = m => [...tage].filter(([d, x]) => d.startsWith(m) && !x.offen).map(x => x[1]), monat = im(jm), davor = im(vm), summe = (l, k) => l.reduce((s, x) => s + (x[k] || 0), 0), feld = (n, w, t) => `<div><h3>${n}</h3><p class="zahl">${w}</p><p>${t}</p></div>`;
   gymZeichner = [];
   const laden = `<div class="import"><h2>Add your lifts</h2><p>Export your data from Strong or Hevy as CSV and choose the file here. It stays in this browser.</p><div class="knoepfe"><button type="button" class="voll" id="gymwahl">Choose CSV</button>${gym ? '' : '<button type="button" id="gymbeispiel">See example</button>'}</div><p class="fehler" id="gymfehler" role="alert"></p></div>`;
   const hinweis = gym?.beispiel ? '<div class="beispiel"><b>Example data</b><span>These values are made up. They only show what it looks like with your export.</span><button type="button" id="gymweg">Hide</button></div>' : '';
@@ -564,7 +565,7 @@ function oeffneGymTag(k) {
   const d = $('#detail'); d.innerHTML = `<div class="dk kraft"><div class="dz"><p>${fmt(tag(k), { weekday: 'long', day: 'numeric', month: 'long' })}</p><button type="button" data-zu aria-label="Close">×</button></div><h2 id="dtitel">${esc(x.name)}${x.sek ? `, ${dauer(x.sek)}` : ''}</h2></div><div class="di"><p>${x.saetze} sets, ${Math.round(x.vol).toLocaleString('en-GB')} kg lifted${x.neu ? `, ${x.neu} ${x.neu === 1 ? 'new record' : 'new records'}` : ''}</p><ul class="schritte">${w.flatMap(y => y[3]).map(([n, s]) => `<li>${esc(n)}<span>${s.map(satzText).join('<br>')}</span></li>`).join('')}</ul></div>`; if (!d.open) d.showModal();
 }
 $('#gymdatei').addEventListener('change', ev => { if (ev.target.files[0]) gymDatei(ev.target.files[0]); ev.target.value = ''; });
-$('#kraft').addEventListener('change', ev => { if (ev.target.id === 'uebwahl') { gymUebung = ev.target.value; zeigeKraft(); $('#uebwahl').focus(); } });
+$('#k-inhalt').addEventListener('change', ev => { if (ev.target.id === 'uebwahl') { gymUebung = ev.target.value; zeigeKraft(); $('#uebwahl').focus(); } });
 
 // ---------- Recovery ----------
 // Schlafzeiten, Phasen, Stress und Body Battery legt garmin-holen.ps1 auf diesem PC in ../daten/garmin.js ab.
@@ -614,9 +615,10 @@ let phTag = null;
 function schlafphasen() {
   const h = heute(), l = [6, 5, 4, 3, 2, 1, 0].map(i => { const d = plus(h, -i), t = G()[iso(d)]; return { k: iso(d), n: fmt(d, { weekday: 'short' }), lang: fmt(d, { weekday: 'long' }), t: t?.kern ? t : null }; }), da = l.filter(x => x.t); if (!da.length) return '<p class="klein">No sleep stages in the last 7 nights.</p>';
   const schnitt = { k: '', n: 'Avg', lang: 'Average', t: Object.fromEntries(PHASEN.map(([k]) => [k, mitt(da.map(x => x.t[k] || 0))])) }, alle = [...l, schnitt], schlaf = t => (t.tief || 0) + (t.kern || 0) + (t.rem || 0), hoch = Math.ceil(Math.max(...da.map(x => schlaf(x.t) + (x.t.wach || 0))) / 7200) * 7200, w = da.find(x => x.k === phTag) || schnitt, kurzD = s => { const m = Math.round(s / 60); return `${Math.floor(m / 60)}h${zwei(m % 60)}`; };
+  const wertung = x => x.t.score || well.find(y => y.id === x.k)?.sleepScore, punkte = (w === schnitt ? da : [w]).map(wertung).filter(Boolean), score = punkte.length ? Math.round(mitt(punkte)) : null;
   const linien = []; for (let s = 0; s <= hoch; s += hoch > 28800 ? 14400 : 7200) linien.push(s);
   return `<div class="schlafph"><div class="stapel"><div class="linien" aria-hidden="true">${linien.map(s => `<u style="bottom:${s / hoch * 100}%"><em>${s / 3600}h</em></u>`).join('')}</div>${alle.map(x => `<button type="button" data-phase="${x.k}" ${x.t ? '' : 'disabled'} aria-pressed="${x === w}" class="${x === schnitt ? 'avg' : ''}" aria-label="${x.lang}, ${x.t ? `${dauer(schlaf(x.t))} asleep` : 'no data'}"><span>${x.t ? `<b>${kurzD(schlaf(x.t))}</b>${[...PHASEN].reverse().filter(([k]) => x.t[k] > 0).map(([k, , f]) => `<i style="height:${x.t[k] / hoch * 100}%;background:${f}"></i>`).join('')}` : ''}</span><small>${x.n}</small></button>`).join('')}</div>
-    <div class="phliste"><h3>${w === schnitt ? `Average of ${da.length} ${da.length === 1 ? 'night' : 'nights'}` : `${w.lang}, ${w.t.von.slice(11)} to ${w.t.bis.slice(11)}`}</h3><p class="zahl">${dauer(schlaf(w.t)).replace(/ (h|min)/g, '<small> $1</small>')}</p>${anteile(w.t, PHASEN, 1).replace(/<div class="anteil".*?<\/div>/, '')}</div></div>`;
+    <div class="phliste"><h3>${w === schnitt ? `Average of ${da.length} ${da.length === 1 ? 'night' : 'nights'}` : `${w.lang}, ${w.t.von.slice(11)} to ${w.t.bis.slice(11)}`}</h3><div class="phkopf"><p class="zahl">${dauer(schlaf(w.t)).replace(/ (h|min)/g, '<small> $1</small>')}</p>${score ? `<p class="zahl">${score}<small> Sleep Score</small></p>` : ''}</div>${anteile(w.t, PHASEN, 1).replace(/<div class="anteil".*?<\/div>/, '')}</div></div>`;
 }
 // Fitnessalter im Detail: Verlauf und Garmins vier Einfluesse.
 function oeffneFitalter() {
@@ -632,7 +634,7 @@ function zeigeRecovery() {
   let s = window.GARMIN?.beispiel ? '<div class="beispiel"><b>Example data</b><span>The Garmin values here are made up. They only show what it looks like once Garmin is connected.</span><button type="button" id="garminweg">Hide</button></div>' : '';
   s += `<section class="rkopf">
       <div class="glas-in k-erholung k-akku">${bogen('Body Battery', bjetzt, bjetzt, '#5ac8f5')}<div><h3>Body Battery</h3>${bjetzt == null ? '<p>Shows up once your watch has synced today.</p>' : `<p class="stark">${stufe}</p><p>${t.bmin} to ${t.bmax} today</p>`}</div></div>
-      <div class="glas-in k-erholung">${KACHEL.erholung({ r, e }).replace(/<a class="flaeche".*?<\/a>/, '')}</div>
+      <div class="glas-in k-erholung">${KACHEL.erholung({ r, e })}</div>
       <div class="glas-in k-erholung k-fitalter">${bogen('Fitness age', fit ? fit.w.toFixed(1) : null, fit ? Math.max(0, (fit.f.echt - fit.w) / Math.max(1, fit.f.echt - fit.f.best) * 100) : 0, '#ff9f45')}<div><h3>Fitness age</h3>${fit ? `<p class="stark">${fitWort(fit.f)}</p><p>Best possible: ${fit.f.best}${alt}</p>` : '<p>Comes from Garmin with the next update.</p>'}</div>${fit ? '<button type="button" class="flaeche" data-fitalter aria-label="Open fitness age"></button>' : ''}</div></section>
     <section class="block"><h2>Readiness, last 14 days</h2>${saeulen(vier.map(d => { const v = erholung(d).wert; return { d, hi: v, f: v == null ? '' : f(v) }; }), '#30d158', 'readiness')}</section>`;
   if (!da) s += `<div class="import garmin"><h2>Add sleep times, sleep stages, stress and Body Battery</h2><p>Garmin offers these through its official Personal API. An hourly job saves them in a private field at Intervals.icu, and this page reads them from there.</p><p>If they are missing for longer, the job has stopped or the <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener noreferrer">Garmin key</a> has expired.</p><button type="button" id="garminbeispiel">See example</button></div>`;
@@ -643,7 +645,7 @@ function zeigeRecovery() {
       <section class="block"><h2>Body Battery</h2><p class="gross">${t.bjetzt ?? '–'} <small>${t.bmax ? `now, ${t.bmin} to ${t.bmax} today` : 'no data today'}</small></p>${saeulen(bb, '#5ac8f5', 'Body Battery')}<p class="klein">Each bar runs from the day’s lowest to its highest value.</p></section></div>
       <section class="block"><h2>Sleep rhythm, last 7 nights</h2>${rhythmus()}</section>`;
   }
-  $('#recovery').innerHTML = s;
+  $('#r-inhalt').innerHTML = s;
 }
 
 // ---------- iPhone-Kalender: kalender-holen.ps1 legt die freigegebenen Kalender auf diesem PC in ../daten/kalender.js ab ----------
@@ -727,12 +729,14 @@ function todoLesen(x) {
 // Wiederkehrende Aufgaben meldet Todoist nach dem Abhaken nicht als erledigt. Darum merkt sich dieser Browser sie bis zum Tagesende.
 const TDFERTIG = 'training.abgehakt'; let abgehakt = []; try { abgehakt = JSON.parse(localStorage.getItem(TDFERTIG)) || []; } catch { }
 const abgehaktMerken = () => { abgehakt = abgehakt.filter(x => x.fertig >= iso(heute())); try { localStorage.setItem(TDFERTIG, JSON.stringify(abgehakt.filter(x => x.wieder))); } catch { } };
+const wichtig = x => x.marken.includes('urgent') ? 2 : x.marken.includes('important') ? 1 : 0;
 const ordnung = (a, b) => (a.tag || '9').localeCompare(b.tag || '9') || (a.uhr || '99').localeCompare(b.uhr || '99') || b.marken.includes('urgent') - a.marken.includes('urgent') || b.marken.includes('important') - a.marken.includes('important') || b.prio - a.prio || a.folge - b.folge || a.id.localeCompare(b.id);
+// Holt alle Seiten einer Liste.
+const tdAlle = async (pfad, feld = 'results') => { const l = []; let c = null; do { const r = await td(pfad + (c ? '&cursor=' + encodeURIComponent(c) : '')); l.push(...(r[feld] || [])); c = r.next_cursor; } while (c && l.length < 2000); return l; };
 async function todosLaden() {
   if (!tdKey) return;
-  const alle = async (pfad, feld) => { const l = []; let c = null; do { const r = await td(pfad + (c ? '&cursor=' + encodeURIComponent(c) : '')); l.push(...(r[feld] || [])); c = r.next_cursor; } while (c && l.length < 2000); return l; };
   try {
-    const [o, f] = await Promise.all([alle('/tasks?limit=200', 'results'), alle(`/tasks/completed/by_completion_date?limit=200&since=${plus(new Date(), -14).toISOString().slice(0, 19)}Z&until=${plus(new Date(), 1).toISOString().slice(0, 19)}Z`, 'items').catch(() => [])]);
+    const [o, f] = await Promise.all([tdAlle('/tasks?limit=200'), tdAlle(`/tasks/completed/by_completion_date?limit=200&since=${plus(new Date(), -14).toISOString().slice(0, 19)}Z&until=${plus(new Date(), 1).toISOString().slice(0, 19)}Z`, 'items').catch(() => [])]);
     const offen = o.filter(x => !x.checked && !x.is_deleted).map(todoLesen), ids = new Set(offen.map(x => x.id)), fertig = f.map(todoLesen).filter(x => !ids.has(x.id)), fid = new Set(fertig.map(x => x.id));
     abgehakt = abgehakt.filter(x => x.fertig === iso(heute()) && (x.wieder ? !offen.some(y => y.id === x.id && y.tag === x.tag) : !ids.has(x.id) && !fid.has(x.id)));
     todos = [...offen, ...fertig, ...abgehakt].sort(ordnung); tdFehler = '';
@@ -760,15 +764,16 @@ function zeigePlan() {
   $('#g-kopf').innerHTML = `<div><h1>${wort}</h1><p>${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}</p></div><div class="g-rechts">${zahl ? `<svg viewBox="0 0 44 44" role="img" aria-label="${ok} of ${zahl} done"><circle cx="22" cy="22" r="18"/><circle cx="22" cy="22" r="18" pathLength="100" transform="rotate(-90 22 22)" class="ist" style="stroke-dasharray:${ok / zahl * 100} 200${ok ? '' : ';display:none'}"/></svg><p><b>${ok} of ${zahl}</b><br>done</p>` : ''}${tdKey ? `<button type="button" class="voll" data-tdneu="${di}">+ Add task</button>` : ''}</div>`;
   $('#g-woche').innerHTML = `<button type="button" class="pfeil" data-pwoche="-7" aria-label="Previous week">‹</button><div>${[0, 1, 2, 3, 4, 5, 6].map(i => { const x = plus(m, i), xi = iso(x), sp = [...new Set([...amTag(x), ...akt.filter(a => a.start_date_local.slice(0, 10) === xi)].map(e => art(e.type)))]; return `<button type="button" data-ptag="${xi}" aria-pressed="${xi === di}" class="${xi === hi ? 'jetzt' : ''}" aria-label="${fmt(x, { weekday: 'long', day: 'numeric', month: 'long' })}"><small>${fmt(x, { weekday: 'short' })}</small><b>${x.getDate()}</b><span>${sp.map(s => `<i class="${s}"></i>`).join('')}${termineAm(x).length ? '<i class="termin"></i>' : ''}${T.some(y => y.tag === xi && !y.fertig) ? '<i class="aufg"></i>' : ''}</span></button>`; }).join('')}</div><button type="button" class="pfeil" data-pwoche="7" aria-label="Next week">›</button>`;
   const sport = [...tl.map(e => ({ e, a: gemacht(e) })), ...extra.map(a => ({ a }))].map(({ e, a }) => { const t = e || a, k = art(t.type), z = e && zielVon(e), f = !e || erledigt(e); return `<section class="g-sport ${k}${f ? ' erl' : ''}"><button type="button" class="flaeche" ${e ? `data-auf="${esc(e.id)}"` : `data-akt="${esc(a.id)}"`} aria-label="Open ${esc(titel(e, a))}"></button><div><h3>Workout</h3><h2>${esc(k === 'kraft' ? titel(e, a) : artname(t.type))}</h2><p>${[k === 'kraft' ? '' : inhalt(e, a), t.moving_time ? dauer(t.moving_time) : '', !f ? zoneText(z) : '', a?.distance ? km(a.distance) : ''].filter(Boolean).map(esc).join(', ') || 'Pick your own exercises'}</p></div>${e && profil(e) || (k === 'kraft' ? HANTEL : '')}${e ? `<button type="button" class="haken gross-h" role="checkbox" aria-checked="${f}" data-haken="${esc(e.id)}" aria-label="${esc(titel(e))} done"></button>` : ''}</section>`; }).join('');
-  const reihe = (x, amT) => `<li class="${x.fertig ? 'erl' : ''}">${haken(x)}<button type="button" class="text" data-tedit="${esc(x.id)}">${esc(x.text)}${x.notiz ? `<em>${esc(x.notiz.split('\n')[0])}</em>` : ''}</button><span class="chips">${x.marken.filter(k => k !== 'today').map(k => `<i style="--m:${MARKEN[k][2]}">${MARKEN[k][0]}</i>`).join('')}</span><small class="${x.tag && x.tag < hi && !x.fertig ? 'spaet' : ''}">${wannText(x, amT)}${x.wieder ? ' ↻' : ''}</small></li>`;
-  const karte = (n, l, amT) => l.length ? `<section class="g-karte"><h3>${n}<small>${l.filter(x => !x.fertig).length || '✓'}</small></h3><ul class="todos">${l.map(x => reihe(x, amT)).join('')}</ul></section>` : '';
+  const reihe = (x, amT, hell) => `<li ${hell && wichtig(x) && !x.fertig ? `class="vorn" style="--m:${MARKEN[wichtig(x) > 1 ? 'urgent' : 'important'][2]}"` : `class="${x.fertig ? 'erl' : ''}"`}>${haken(x)}<button type="button" class="text" data-tedit="${esc(x.id)}">${esc(x.text)}${x.notiz ? `<em>${esc(x.notiz.split('\n')[0])}</em>` : ''}</button><span class="chips">${x.marken.filter(k => k !== 'today').map(k => `<i style="--m:${MARKEN[k][2]}">${MARKEN[k][0]}</i>`).join('')}</span><small class="${x.tag && x.tag < hi && !x.fertig ? 'spaet' : ''}">${wannText(x, amT)}${x.wieder ? ' ↻' : ''}</small></li>`;
+  const karte = (n, l, amT, hell) => l.length ? `<section class="g-karte"><h3>${n}<small>${l.filter(x => !x.fertig).length || '✓'}</small></h3><ul class="todos">${l.map(x => reihe(x, amT, hell)).join('')}</ul></section>` : '';
   const form = `<form id="todoistform" class="g-karte"><h2>Connect your to-do list</h2><p>The dashboard then uses the same list as your widget.</p><ol><li>Open <a href="https://app.todoist.com/app/settings/integrations/developer" target="_blank" rel="noopener noreferrer">Todoist, Integrations, Developer</a> and copy your API token.</li><li>Paste it here.</li></ol><label for="tdtoken">Todoist API token</label><input id="tdtoken" type="password" autocomplete="off" spellcheck="false" required><p class="fehler" id="tdfehler" role="alert"></p><button class="voll">Connect</button><p class="klein">The token stays in this browser and is only sent to Todoist.</p></form>`;
   $('#g-tag').innerHTML = `${sport || `<section class="g-sport ruhe"><div><h3>Workout</h3><h2>${di < hi ? 'No workout' : 'Rest Day'}</h2><p>${istH ? 'Nothing planned for today.' : 'Nothing planned for this day.'}</p></div>${RUHE}</section>`}
     ${te.length ? `<section class="g-karte"><h3>Calendar</h3><ul class="g-termine">${te.map(x => `<li><b>${x.von || 'All day'}</b><i></i><span>${esc(x.titel)}${x.ort || x.bis ? `<em>${[x.von && x.bis ? `until ${x.bis}` : '', esc(x.ort)].filter(Boolean).join(', ')}</em>` : ''}</span></li>`).join('')}</ul></section>` : ''}
     ${!tdKey ? '' : auf.length ? karte('To-do', auf, true) : `<section class="g-karte"><h3>To-do</h3><p>${todos ? istH ? 'Nothing due today.' : 'No tasks on this day.' : tdFehler ? '' : 'Loading …'}</p></section>`}${tdKey && tdFehler ? `<p class="fehler">${esc(tdFehler)}</p>` : ''}`;
-  const nah = T.filter(x => nochDa(x) && x.tag > hi && x.tag !== di && x.tag <= iso(plus(h, 14))), ohne = T.filter(x => nochDa(x) && !x.tag && !(istH && istHeute(x))), spaeter = T.filter(x => nochDa(x) && x.tag > iso(plus(h, 14)) && x.tag !== di);
+  // "More to do": alles ohne Datum, davor Wichtiges und Dringendes, auch wenn es erst spaeter in dieser Woche faellig ist.
+  const so = iso(plus(montag(h), 6)), eilt = x => wichtig(x) && x.tag > hi && x.tag <= so, mehr = T.filter(x => nochDa(x) && x.tag !== di && (x.tag ? eilt(x) : !(istH && istHeute(x)))).sort((a, b) => wichtig(b) - wichtig(a)), nah = T.filter(x => nochDa(x) && x.tag > hi && x.tag !== di && x.tag <= iso(plus(h, 14)) && !eilt(x)), spaeter = T.filter(x => nochDa(x) && x.tag > iso(plus(h, 14)) && x.tag !== di);
   const rest = $('#g-rest'), hat = !!$('#todoistform');
-  if (tdKey) rest.innerHTML = karte('Coming up', nah) + karte('No date', ohne) + karte('Later', spaeter); else rest.innerHTML = '';
+  if (tdKey) rest.innerHTML = karte('More to do', mehr, false, true) + karte('Coming up', nah) + karte('Later', spaeter); else rest.innerHTML = '';
   if (tdKey) $('#g-todoist').innerHTML = ''; else if (!hat) $('#g-todoist').innerHTML = form;
   rest.hidden = !rest.innerHTML; zeigeWissen();
 }
@@ -833,6 +838,46 @@ async function todoistVerbinden() {
   try { await td('/tasks?limit=1', {}, k); tdKey = k; try { localStorage.setItem(TDKEY, k); } catch { } $('#g-todoist').innerHTML = ''; zeigeHeute(); zeigePlan(); await todosLaden(); } catch (e) { $('#tdfehler').textContent = tdText(e); b.disabled = false; }
 }
 
+// ---------- Daily Helper: Einkaufsliste ----------
+// Liegt als Kommentare in einem eigenen Todoist-Projekt: auf allen Geraeten gleich, aber nicht zwischen den Aufgaben im Widget. Abgehaktes beginnt mit einem Haken.
+const EKNAME = 'Shopping list', EKOK = '✓ '; let ek = null, ekId = '', ekFehler = '', ekOffen = 0, ekKette = Promise.resolve();
+const ekText = e => e.projekt ? 'Todoist can’t create the list. Your plan may have reached its project limit.' : tdText(e);
+async function ekProjekt(neu) {
+  if (!ekId) ekId = String((await tdAlle('/projects?limit=200')).find(p => p.name === EKNAME && !p.is_archived && !p.is_deleted)?.id || '');
+  if (!ekId && neu) try { ekId = String((await td('/projects', { method: 'POST', body: JSON.stringify({ name: EKNAME }) })).id); } catch (e) { if ([400, 403].includes(e.code)) e.projekt = true; throw e; }
+  return ekId;
+}
+async function ekHolen() {
+  const p = await ekProjekt(); if (!p) return [];
+  const l = await tdAlle(`/comments?project_id=${encodeURIComponent(p)}&limit=200`);
+  return l.filter(x => !x.is_deleted && String(x.content || '').trim()).sort((a, b) => String(a.posted_at || '').localeCompare(String(b.posted_at || ''))).map(x => { const c = String(x.content), ok = c.startsWith(EKOK); return { id: String(x.id), text: ok ? c.slice(EKOK.length) : c, ok }; });
+}
+async function ekLaden() {
+  if (!tdKey || ekOffen) return;
+  try { let l; try { l = await ekHolen(); } catch (e) { if (e.code !== 404) throw e; ekId = ''; l = await ekHolen(); } if (ekOffen || !tdKey) return; ek = l; ekFehler = ''; } catch (e) { ekFehler = ekText(e); }
+  zeigeHelfer();
+}
+// Aenderungen sofort zeigen und der Reihe nach speichern. Klappt es nicht, kommt der alte Stand zurueck.
+function ekTun(tun, zurueck) {
+  ekOffen++; zeigeHelfer();
+  ekKette = ekKette.then(tun).catch(e => { zurueck(); meldung('Not saved. ' + ekText(e)); }).then(() => { ekOffen--; zeigeHelfer(); });
+}
+const ekSenden = (pfad, daten) => td('/comments' + pfad, { method: 'POST', body: JSON.stringify(daten) });
+function ekHaken(x) { const ok = x.ok = !x.ok; ekTun(() => x.id && ekSenden('/' + encodeURIComponent(x.id), { content: (ok ? EKOK : '') + x.text }), () => { x.ok = !ok; }); }
+function ekNeu(roh) {
+  const t = roh.replace(/\s+/g, ' ').replace(/^[\s✓]+/, '').trim(); if (!t || !ek) return;
+  const da = ek.find(x => x.text.toLowerCase() === t.toLowerCase()); if (da) return da.ok ? ekHaken(da) : meldung(`${da.text} is already on the list.`);
+  const x = { id: '', text: t, ok: false }; ek.push(x); ekTun(async () => { x.id = String((await ekSenden('', { project_id: await ekProjekt(true), content: t })).id); }, () => { ek = ek.filter(y => y !== x); });
+}
+function ekWeg(l) { for (const x of l) { const i = ek.indexOf(x); ek.splice(i, 1); ekTun(() => x.id && td('/comments/' + encodeURIComponent(x.id), { method: 'DELETE' }), () => ek.splice(i, 0, x)); } }
+function zeigeHelfer() {
+  const l = ek || [], auf = l.filter(x => !x.ok), ok = l.filter(x => x.ok), f = document.activeElement?.dataset?.ek;
+  const reihe = x => { const i = l.indexOf(x); return `<li class="${x.ok ? 'erl' : ''}"><button type="button" role="checkbox" aria-checked="${x.ok}" data-ek="${i}"><span class="haken${x.ok ? ' an' : ''}"></span><span class="text">${esc(x.text)}</span></button><button type="button" data-ekweg="${i}" aria-label="Remove ${esc(x.text)}" title="Remove">×</button></li>`; };
+  $('#ekform').hidden = !tdKey || !ek; $('#ek-zahl').textContent = !l.length ? '' : auf.length ? `${auf.length} open` : 'all done';
+  $('#ek-liste').innerHTML = !tdKey ? '<p>The list is saved in your Todoist, so it is the same on every device.</p><a href="#plan" class="verbinden">Connect Todoist</a>' : `${ekFehler ? `<p class="fehler">${esc(ekFehler)}</p>` : ''}${l.length ? `<ul class="ek">${[...auf, ...ok].map(reihe).join('')}</ul>${ok.length ? `<button type="button" class="still" id="ek-raus">Remove ${ok.length} ticked</button>` : ''}` : ek ? '<p>Nothing on the list.</p>' : ekFehler ? '' : '<p>Loading …</p>'}`;
+  if (f) $(`[data-ek="${f}"]`)?.focus({ preventScroll: true });
+}
+
 // ---------- Game Plan: Zitat, Welt und Wissen ----------
 // Nachrichten kommen von der Startseite der englischen Wikipedia und werden nur als reiner Text angezeigt.
 const W = 'https://en.wikipedia.org/', dreh = {}; let welt = null, weltZeit = 0, weltFehler = false, offen = false;
@@ -859,7 +904,7 @@ function zeigeWissen() {
 }
 
 // ---------- Nachtansicht ----------
-// Intervals.icu liefert Dauer und Wertung, aber keine Schlafphasen. Dafuer der Link zu Garmin Connect.
+// Ohne Garmin-Werte fuer diese Nacht fehlen nur Uhrzeiten und Phasen.
 function oeffneNacht(id) {
   const l = well.filter(x => x.sleepSecs && x.id <= iso(heute())), i = Math.max(0, id ? l.findIndex(x => x.id === id) : l.length - 1), x = l[i], d = $('#detail'); if (!x) return melde('No night with your watch yet.');
   const vor = l.slice(Math.max(0, i - 30), i), schnitt = k => { const w = vor.filter(y => y[k]).map(y => y[k]); return w.length >= 5 ? mitt(w) : null; }, s = schnitt('sleepSecs'), diff = s && Math.round((x.sleepSecs - s) / 60);
@@ -869,7 +914,7 @@ function oeffneNacht(id) {
     <div class="nachtkopf"><button type="button" class="pfeil" data-nacht="${i ? l[i - 1].id : ''}" aria-label="Previous night"${i ? '' : ' disabled'}>‹</button><div><h2 id="dtitel">${dauer(x.sleepSecs)}</h2><p>${diff == null ? 'Time asleep' : Math.abs(diff) < 10 ? 'As much as usual' : `${dauer(Math.abs(diff) * 60)} ${diff > 0 ? 'more' : 'less'} than usual`}</p></div><button type="button" class="pfeil" data-nacht="${l[i + 1]?.id || ''}" aria-label="Next night"${l[i + 1] ? '' : ' disabled'}>›</button></div></div>
     <div class="di"><div class="nachtreihe" style="--ziel:${ein.schlaf * 3600 / hoch}">${zeig.map(y => `<button type="button" data-nacht="${y.id}" aria-label="${kurz(tag(y.id))}, ${dauer(y.sleepSecs)}"${y === x ? ' aria-current="true"' : ''}><span><i style="height:${y.sleepSecs / hoch * 100}%"></i></span><small>${tag(y.id).getDate()}</small></button>`).join('')}</div>
     <ul class="schritte">${zeile('Sleep Score', 'sleepScore')}${zeile('HRV', 'hrv', ' ms')}${zeile('Resting HR', 'restingHR')}</ul>
-    ${G()[x.id]?.von ? `<div><h3>${G()[x.id].von.slice(11)} to ${G()[x.id].bis.slice(11)}</h3>${phasen(G()[x.id])}</div>` : `<p class="klein"><a href="https://connect.garmin.com/app/sleep/${x.id}" target="_blank" rel="noopener noreferrer">See sleep stages in Garmin Connect</a></p>`}</div>`;
+    ${G()[x.id]?.von ? `<div><h3>${G()[x.id].von.slice(11)} to ${G()[x.id].bis.slice(11)}</h3>${phasen(G()[x.id])}</div>` : ''}</div>`;
   if (!d.open) d.showModal();
 }
 
@@ -913,6 +958,7 @@ async function neuSpeichern() {
   } catch (e) { b.disabled = false; f.textContent = 'Not saved. ' + fehlertext(e); }
 }
 $('#detail').addEventListener('submit', ev => { ev.preventDefault(); if (ev.target.id === 'todoform') todoSpeichern(); else neuSpeichern(); });
+$('#ekform').addEventListener('submit', ev => { ev.preventDefault(); const f = $('#ek-neu'); ekNeu(f.value); f.value = ''; f.focus(); });
 $('#g-todoist').addEventListener('submit', ev => { ev.preventDefault(); todoistVerbinden(); });
 $('#detail').addEventListener('change', ev => { if (ev.target.id === 'n-sport') neuAnpassen(true); else if (ev.target.id === 'n-art') neuAnpassen(); });
 
@@ -953,6 +999,9 @@ document.addEventListener('click', async ev => {
   else if (b.id === 'vor') springe(1); else if (b.id === 'zurueck') springe(-1); else if (b.id === 'jetzt') springe(0);
   else if (b.id === 'neu') starten(); else if (b.id === 'bildneu') $('#bildwahl').click();
   else if (b.id === 'bildweg') { try { localStorage.removeItem(BILD); } catch { } bildZeigen(); }
+  else if (s.ek) ekHaken(ek[+s.ek]);
+  else if (s.ekweg) ekWeg([ek[+s.ekweg]]);
+  else if (b.id === 'ek-raus') ekWeg(ek.filter(x => x.ok));
   else if (s.todo) todoFertig(s.todo, s.tdtag);
   else if (s.tedit) todoAnsehen(s.tedit);
   else if (s.tbearb) todoOeffnen(s.tbearb);
@@ -965,7 +1014,7 @@ document.addEventListener('click', async ev => {
   else if (s.ptag) { planTag = s.ptag === iso(heute()) ? null : tag(s.ptag); zeigePlan(); $(`[data-ptag="${s.ptag}"]`).focus({ preventScroll: true }); }
   else if (s.pwoche) { const d = plus(planTag || heute(), +s.pwoche); planTag = iso(d) === iso(heute()) ? null : d; zeigePlan(); $(`[data-pwoche="${s.pwoche}"]`).focus({ preventScroll: true }); if (plus(d, -7) < geladenVon || plus(d, 7) > geladenBis) try { await planLaden(plus(d, -14), plus(d, 14)); zeigePlan(); } catch (e) { melde(fehlertext(e)); } }
   else if (s.smonat) monatSpringen(+s.smonat);
-  else if (b.id === 'todoist-ab') { try { localStorage.removeItem(TDKEY); } catch { } localStorage.removeItem(TDFERTIG); tdKey = null; todos = null; abgehakt = []; zeigePlan(); zeigeHeute(); zeigeEinstellungen(); }
+  else if (b.id === 'todoist-ab') { try { localStorage.removeItem(TDKEY); } catch { } localStorage.removeItem(TDFERTIG); tdKey = null; todos = null; abgehakt = []; ek = null; ekId = ekFehler = ''; zeigePlan(); zeigeHeute(); zeigeEinstellungen(); }
   else if (s.noch) { dreh[s.noch] = (dreh[s.noch] || 0) + (s.um ? +s.um : 1); if (s.noch === 'cap') offen = false; zeigeWissen(); $(`[data-noch="${s.noch}"]${s.um ? `[data-um="${s.um}"]` : ''}`)?.focus(); }
   else if (b.id === 'loesung') { offen = true; zeigeWissen(); $('[data-noch="cap"]').focus(); }
   else if (b.id === 'garminbeispiel') { window.GARMIN = garminBeispiel(); zeigeRecovery(); }
@@ -981,7 +1030,7 @@ $('#keyform').addEventListener('submit', async ev => {
 async function starten() {
   $('#anmelden').hidden = !!key; $('#app').hidden = !key; if (!key) return;
   const b = $('#neu'); b.disabled = true; b.classList.add('dreht'); if (!geholt) $('#spruch').textContent = 'Loading …';
-  try { await laden(); melde(''); malen(); zeigeForm(); if (document.body.dataset.seite === 'einstellungen') zeigeEinstellungen(); zeigeLetzte(); zeigeZonen(); zeigeKraft(); zeigeRecovery(); artenErkennen(); garminLaden(); kalenderLaden(); todosLaden(); if (document.body.dataset.seite === 'plan') weltLaden(); $('#fuss').textContent = `Intervals.icu, updated ${fmt(geholt, { hour: '2-digit', minute: '2-digit' })}`; }
+  try { await laden(); melde(''); malen(); zeigeForm(); if (document.body.dataset.seite === 'einstellungen') zeigeEinstellungen(); zeigeLetzte(); zeigeZonen(); zeigeKraft(); zeigeRecovery(); artenErkennen(); garminLaden(); kalenderLaden(); todosLaden(); if (document.body.dataset.seite === 'plan') weltLaden(); if (document.body.dataset.seite === 'helfer') { zeigeHelfer(); ekLaden(); } $('#fuss').textContent = `Intervals.icu, updated ${fmt(geholt, { hour: '2-digit', minute: '2-digit' })}`; }
   catch (e) { if (e.code === 401 || e.code === 403) { key = null; $('#app').hidden = true; $('#anmelden').hidden = false; $('#keyfehler').textContent = fehlertext(e); }
     if (!e.code && !(e instanceof TypeError)) console.error(e); melde(fehlertext(e)); if (!geholt) $('#spruch').textContent = 'No data'; }
   b.disabled = false; b.classList.remove('dreht');
